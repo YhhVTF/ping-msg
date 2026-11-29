@@ -173,14 +173,24 @@ type UserRaw struct {
     Visibility      UserVisibility  `json:"visibility"`
 }
 
-// UserRequestRegister registers a username on a new connection.
+// Temporary compatibility for the current client flow.
+// We will remove this after account creation and login work.
 const UserRequestRegister = "USER_REG"
+
+// Creates a brand-new local account.
+const UserRequestCreateAccount = "USER_CREATE"
+
+// Authenticates an existing local account.
+const UserRequestLogin = "USER_LOGIN"
 
 // UserRequest is sent before chat traffic to establish a connection identity.
 type UserRequest struct {
     Type        RequestWhat `json:"userreq_what"`
     // Username of user, only used with REQ_ADD and REQ_EDIT
     Username    string      `json:"username"`
+
+    //Used for USER_CREATE and USER_LOGIN
+    Password string `json:"password,omitempty"`
 }
 
 // UserResponse is returned for a UserRequest. Error is empty on success.

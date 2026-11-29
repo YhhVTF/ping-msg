@@ -102,6 +102,7 @@ func createMessage(g *ScreenChat, msg *chat.Message, cacheBind binding.String, c
 
 	msgWidget.VBox = container.NewVBox(msgWidget.Border, msgWidget.Content)
 
+
 	msgWidget.Card = widget.NewCard("", "", msgWidget.VBox)
 
 	if msgWidget.RepliedSection == nil {

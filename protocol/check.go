@@ -1,7 +1,7 @@
 package prot
 
 import (
-    "errors"
+	"errors"
 )
 
 func CheckChatRequest(req *ChatRequest) error {
@@ -52,11 +52,22 @@ func CheckUserRequest(req *UserRequest) error {
         return errors.New("Invalid username")
     }
 
+    if len(req.Username) < 3 || len(req.Username) > 32 {
+        return errors.New("username must be between 3 and 32 characters")
+    }
+
     switch req.Type {
     case UserRequestRegister:
-        {}
+        
+        return nil
+
+    case UserRequestCreateAccount, UserRequestLogin:
+        if len(req.Password) < 8 || len(req.Password) > 128 {
+            return errors.New("password must be between 8 and 128 characters")
+        }
+        return nil
+
     default:
-        return errors.New("Invalid request type")
+        return errors.New("Invalid user request type")
     }
-    return nil
 }

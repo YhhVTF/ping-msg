@@ -1,91 +1,111 @@
 package dialogs
 
 import (
-    "fyne.io/fyne/v2"
-    "fyne.io/fyne/v2/container"
-    "fyne.io/fyne/v2/dialog"
-    "fyne.io/fyne/v2/widget"
+	"strings"
 
-    "github.com/YhhVTF/ping-msg/gui/screen"
-    "github.com/YhhVTF/ping-msg/log"
-    "github.com/YhhVTF/ping-msg/opt"
-    "github.com/YhhVTF/ping-msg/protocol"
-    "github.com/YhhVTF/ping-msg/user"
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/YhhVTF/ping-msg/log"
+	options "github.com/YhhVTF/ping-msg/opt"
+	prot "github.com/YhhVTF/ping-msg/protocol"
+	"github.com/YhhVTF/ping-msg/user"
 )
 
 type DialogLogin struct {
-    ButtonLogin *widget.Button
-    Dialog      *dialog.CustomDialog
-    Title       string
-    ContentBase *fyne.Container
-    Prompt      *widget.Label
-    Entry       *widget.Entry
+	ButtonCreate *widget.Button
+	ButtonLogin  *widget.Button
+	Dialog       *dialog.CustomDialog
+	Title        string
+	ContentBase  *fyne.Container
+	Prompt       *widget.Label
+	Username     *widget.Entry
+	Password     *widget.Entry
 }
 
 func InitDialogLogin(
-    w fyne.Window, s *screen.ScreenManager, u *user.UserCache, opt *options.Options,
+	w fyne.Window,
+	u *user.UserCache,
+	opt *options.Options,
+	loginError string,
 ) *DialogLogin {
 	log.Info.Printf("Creating Dialog Login\n")
 
-    d := &DialogLogin{}
+	d := &DialogLogin{}
 
-    // Text telling the user what to do
-	d.Prompt = widget.NewLabel(opt.GUIText.DialogLogin.Prompt)
-    // Entry for username
-    d.Entry = widget.NewEntry()
-    d.Entry.SetPlaceHolder(opt.GUIText.EntryUsername.Label)
+	// Text telling the user what to do
+	prompt := opt.GUIText.DialogLogin.Prompt
+	if loginError != "" {
+		prompt = loginError
+	}
+	d.Prompt = widget.NewLabel(prompt)
+
+	d.Username = widget.NewEntry()
+	d.Username.SetPlaceHolder(opt.GUIText.EntryUsername.Label)
+
+	d.Password = widget.NewPasswordEntry()
+	d.Password.SetPlaceHolder("Password")
 
 	// add them to a new vbox
-    d.ContentBase = container.NewVBox(d.Prompt, d.Entry)
+	d.ContentBase = container.NewVBox(d.Prompt, d.Username, d.Password)
 
-    // Create loging button
-    d.ButtonLogin = widget.NewButton(opt.GUIText.DialogLogin.Buttons[0].Label, func() {
-        // Set the text in the d.Entry as the username if it isn't a reserved username or empty
-        if d.Entry.Text == "" { return }
-        if d.Entry.Text == prot.SERVER_USERNAME {
-            d.Prompt.SetText(opt.GUIText.DialogLoginAltPrompt)
-            return
-        }
-        u.CacheUserFront([]string { d.Entry.Text })
-        u.SetThisUser(d.Entry.Text)
+	submit := func(authType prot.RequestWhat) {
+		username := strings.TrimSpace(d.Username.Text)
+		password := d.Password.Text
 
-        // Dismiss the dialog and set it as nil
-        d.Dialog.Dismiss()
-        d.Dialog.Hide()
-        d.Dialog = nil
+		if username == "" {
+			d.Prompt.SetText("Enter a username.")
+			return
+		}
+		if len(username) < 3 || len(username) > 32 {
+			d.Prompt.SetText("Username must be 3-32 characters.")
+			return
+		}
+		if len(password) < 8 || len(password) > 128 {
+			d.Prompt.SetText("Password must be 8-128 characters.")
+			return
+		}
 
-        // Set focus on message entry in chat screen now that dialog is dismissed
-        s.ScreenChatFocusDefault()
+		u.BeginAuthentication(authType, username, password)
 
-        log.Info.Printf("Username set as %s\n", u.ThisUser.Username)
-        log.Info.Printf("Dialog Login dismissed\n")
-    })
+		d.Dialog.Dismiss()
+		d.Dialog.Hide()
+		d.Dialog = nil
+	}
 
-	// Create a dialog with the vbox as the content
-	d.Dialog = dialog.NewCustom(opt.GUIText.DialogLogin.Title, "", d.ContentBase, w)
-	d.Dialog.SetButtons([]fyne.CanvasObject{ d.ButtonLogin })
+	d.ButtonLogin = widget.NewButton(opt.GUIText.DialogLogin.Title, func() {
+		submit(prot.UserRequestLogin)
+	})
 
-	// Resize to default dialog size and show the dialog
-	d.Dialog.Resize(fyne.NewSize(opt.GUI.DialogConnIssues.Size[0], opt.GUI.DialogConnIssues.Size[1]))
+	d.ButtonCreate = widget.NewButton("Create account", func() {
+		submit(prot.UserRequestCreateAccount)
+	})
+
+	d.Dialog = dialog.NewCustom(
+		opt.GUIText.DialogLogin.Title,
+		"",
+		d.ContentBase,
+		w,
+	)
+	d.Dialog.SetButtons([]fyne.CanvasObject{
+		d.ButtonLogin,
+		d.ButtonCreate,
+	})
+
+	d.Dialog.Resize(fyne.NewSize(
+		opt.GUI.DialogConnIssues.Size[0],
+		opt.GUI.DialogConnIssues.Size[1],
+	))
 	d.Dialog.Show()
 
-    d.Entry.OnSubmitted = func(text string) {
-        // Set the text in the d.Entry as the username if it isn't a reserved username or empty
-        if d.Entry.Text == "" { return }
-        if d.Entry.Text == prot.SERVER_USERNAME {
-            d.Prompt.SetText(opt.GUIText.DialogLoginAltPrompt)
-            return
-        }
-        u.CacheUserFront([]string { d.Entry.Text })
-        u.SetThisUser(d.Entry.Text)
+	d.Username.OnSubmitted = func(string) {
+		w.Canvas().Focus(d.Password)
+	}
+	d.Password.OnSubmitted = func(string) {
+		submit(prot.UserRequestLogin)
+	}
 
-        // Dismiss the dialog and set it as nil in the dialog table
-        d.Dialog.Dismiss()
-        d.Dialog.Hide()
-        d.Dialog = nil
-
-        log.Info.Printf("Username set as %s\n", u.ThisUser.Username)
-		log.Info.Printf("Dialog Login dismissed\n")
-    }
-    return d
+	return d
 }

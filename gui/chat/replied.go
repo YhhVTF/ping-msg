@@ -71,11 +71,10 @@ func createRepliedMessage(
 	//	}))
 	//}
 
-	repliedMsgWidget.Base = container.NewHBox(
-		repliedMsgWidget.Icon,
-		repliedMsgWidget.UsernameLbl,
-		repliedMsgWidget.Text,
-	)
+	repliedMsgWidget.Base = container.NewHBox(repliedMsgWidget.Icon)
+	repliedMsgWidget.Base.Add(repliedMsgWidget.UsernameLbl)
+	repliedMsgWidget.Base.Add(repliedMsgWidget.Text)
+
 
 	return repliedMsgWidget
 }
