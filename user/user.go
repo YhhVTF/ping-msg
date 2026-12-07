@@ -1,20 +1,27 @@
 package user
 
 import (
+	"image"
+	"io/fs"
+
 	"fyne.io/fyne/v2/data/binding"
 
 	"errors"
 	"fmt"
 
 	"github.com/YhhVTF/ping-msg/log"
+	"github.com/YhhVTF/ping-msg/pfp"
 	prot "github.com/YhhVTF/ping-msg/protocol"
 )
 
 // Data of a user
 type User struct {
-	Bio        string
-	MemberOf   []int
-	Pfp        []byte
+	Bio      string
+	MemberOf []int
+	// Processed Pfp (PNG)
+	Pfp []byte
+	// Decoded and circle-masked version of Pfp
+	PfpImage   image.Image
 	Username   string
 	Visibility prot.UserVisibility
 
@@ -38,6 +45,9 @@ type UserCache struct {
 	Users map[string]*User
 	// Binding to cache of other users' data
 	UsersBind map[string]*UserBind
+
+	// Usernames whose profile pictures have already been requested from the server this session
+	PfpRequested map[string]struct{}
 
 	//Held in memory:
 	PendingAuthType prot.RequestWhat
@@ -89,15 +99,75 @@ func newUserBind(user *User) *UserBind {
 
 func NewUserCache() *UserCache {
 	return &UserCache{
-		Users:     make(map[string]*User),
-		UsersBind: make(map[string]*UserBind),
+		Users:        make(map[string]*User),
+		UsersBind:    make(map[string]*UserBind),
+		PfpRequested: make(map[string]struct{}),
 	}
 }
 
 func (u *UserCache) SetPfp(username string, data []byte) {
 	u.CacheUserFront([]string{username})
+
+	var img image.Image
+	if len(data) > 0 {
+		var err error
+		img, err = pfp.Decode(data)
+		if err != nil {
+			log.Error.Printf("Failed to decode profile picture of %s: %s\n", username, err)
+			return
+		}
+	}
+
 	if err := u.UsersBind[username].Pfp.Set(data); err != nil {
 		log.Error.Printf("Failed to set profile picture of %s: %s\n", username, err)
+	}
+	u.Users[username].PfpImage = img
+}
+
+func (u *UserCache) PfpOf(username string) image.Image {
+	if usr, exists := u.Users[username]; exists {
+		return usr.PfpImage
+	}
+	return nil
+}
+
+func (u *UserCache) LoadLocalPfp(username string) {
+	data, err := pfp.Load(pfp.Dir, username)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			log.Error.Printf("Failed to load saved profile picture of %s: %s\n", username, err)
+		}
+		return
+	}
+	u.SetPfp(username, data)
+}
+
+// Returns those of usernames whos profile pictures havent been requested yet
+func (u *UserCache) PfpsToRequest(usernames []string) []string {
+	var wanted []string
+	for _, username := range usernames {
+		if _, requested := u.PfpRequested[username]; requested {
+			continue
+		}
+		u.PfpRequested[username] = struct{}{}
+		wanted = append(wanted, username)
+	}
+	return wanted
+}
+
+func (u *UserCache) ForgetPfpRequests() {
+	u.PfpRequested = make(map[string]struct{})
+}
+
+func (u *UserCache) SaveLocalPfp(username string, data []byte) {
+	var err error
+	if len(data) ==  0 {
+		err = pfp.Remove(pfp.Dir, username)
+	} else {
+		err = pfp.Save(pfp.Dir, username, data)
+	}
+	if err != nil {
+		log.Error.Printf("Failed to save profile picture of %s: %s\n", username, err)
 	}
 }
 

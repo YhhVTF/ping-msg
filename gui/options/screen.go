@@ -6,6 +6,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	options "github.com/YhhVTF/ping-msg/opt"
+	prot "github.com/YhhVTF/ping-msg/protocol"
+	"github.com/YhhVTF/ping-msg/user"
 )
 
 type ContainerTableOptions struct {
@@ -14,6 +16,7 @@ type ContainerTableOptions struct {
 }
 
 type ScreenOptions struct {
+	RefreshPfp func()
 	Containers ContainerTableOptions
 	Widgets    WidgetTableOptions
 	Window     fyne.Window
@@ -22,6 +25,7 @@ type ScreenOptions struct {
 type WidgetTableOptions struct {
 	CardLanguage   *widget.Card
 	CardAudio      *widget.Card
+	CardProfile    *widget.Card
 	SelectLanguage *widget.Select
 	CheckAudioEn   *widget.Check
 	SliderVolume   *widget.Slider
@@ -72,7 +76,7 @@ func (g *ScreenOptions) Float(
 }
 
 func InitScreenOptions(
-	w fyne.Window, opt *options.Options,
+	w fyne.Window, opt *options.Options, u *user.UserCache, sendPfp func(prot.PfpRequest) bool,
 ) *ScreenOptions {
 	g := &ScreenOptions{}
 	g.Window = w
@@ -84,6 +88,10 @@ func InitScreenOptions(
 	generalContainer := container.NewVBox(g.Widgets.CardLanguage)
 	generalScroll := container.NewVScroll(generalContainer)
 	tabGeneral := container.NewTabItem(opt.GUIText.Tabs.General, generalScroll)
+
+	g.Widgets.CardProfile, g.RefreshPfp = createProfileCard(w, opt, u, sendPfp)
+	profileScroll := container.NewVScroll(container.NewVBox(g.Widgets.CardProfile))
+	tabProfile := container.NewTabItem(opt.GUIText.Tabs.Profile, profileScroll)
 
 	g.Widgets.CheckAudioEn = widget.NewCheck(opt.GUIText.OptionCardAudio.CheckEnabled, func(checked bool) {
 		opt.GUI.Audio.Enabled = checked
@@ -111,7 +119,7 @@ func InitScreenOptions(
 	tabAudio := container.NewTabItem(opt.GUIText.Tabs.Audio, audioScroll)
 
 	//assemble tabs into container
-	tabs := container.NewAppTabs(tabGeneral, tabAudio)
+	tabs := container.NewAppTabs(tabGeneral, tabProfile, tabAudio)
 	tabs.SetTabLocation(container.TabLocationTop)
 	g.Containers.Base = tabs
 

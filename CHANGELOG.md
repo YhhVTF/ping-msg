@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Message caching
 - Remembering previous chats the user was in based on their username
 - Accounts!, Creation and login buttons
+- Profile pictures, shown next to each message
+- Profile tab in the options screen for changing and removing your profile picture
+- Earlier messages are now loaded when opening a chat
+- Bar above the message entry showing which message(s) you are replying to, with a button to cancel each one
+- Clicking the reply preview on a message scrolls to the message it replies to
 
 ### Changed
 
@@ -25,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No longer crashes upon clicking the chats tab when logged in as a username that has previously joined chats
 - No longer lags at a higher number of messages in chat
+- No longer crashes upon clicking the chats tab when the server has no data for a chat the user has joined
+
 
 ## [0.5.2] - 2026-11-06
 

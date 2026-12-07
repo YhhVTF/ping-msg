@@ -61,6 +61,7 @@ func StartNet(
 		log.Info.Printf("Connecting to server\n")
 		wsConn, _, err := websocket.Dial(context.Background(), endpoint, nil)
 		if err == nil {
+			wsConn.SetReadLimit(8 << 20)
 			conn := websocket.NetConn(context.Background(), wsConn, websocket.MessageText)
 			decoder, registerErr := authenticateUser(conn, u)
 			if registerErr == nil {
@@ -81,6 +82,10 @@ func StartNet(
 					})
 					gui.Dialogs.ConnectionIssues = nil
 				}
+
+				u.ForgetPfpRequests()
+				requestPfps(gui, u, []string{u.ThisUser.Username})
+
 				connDone := make(chan bool)
 				go HandleServerCommunication(conn, decoder, gui, c, u, opt, connDone)
 				<-connDone
@@ -144,6 +149,13 @@ func getJoinedChats(conn net.Conn, c *chat.ChatCache, u *user.UserCache) error {
 	for _, chatMD := range response.Metadata {
 		c.Chats[chatMD.ID] = chat.NewChat(&chatMD)
 	}
+
+	if len(response.Metadata) != len(u.ThisUser.MemberOf) {
+		log.Error.Printf(
+			"Server sent metadata for %d of the %d chats %s has joined\n",
+			len(response.Metadata), len(u.ThisUser.MemberOf), u.ThisUser.Username,
+		)
+	}
 	return nil
 }
 
@@ -181,6 +193,7 @@ func authenticateUser(conn net.Conn, u *user.UserCache) (*json.Decoder, error) {
 	if err := u.SetThisUser(response.User.Username); err != nil {
 		return nil, err
 	}
+	u.LoadLocalPfp(response.User.Username)
 
 	return decoder, nil
 }

@@ -1,6 +1,7 @@
 package dialogs
 
 import (
+	"fmt"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -12,6 +13,14 @@ import (
 	options "github.com/YhhVTF/ping-msg/opt"
 	prot "github.com/YhhVTF/ping-msg/protocol"
 	"github.com/YhhVTF/ping-msg/user"
+)
+
+// Length limits for usernames and passwords, in bytes
+const (
+	usernameMinLen = 3
+	usernameMaxLen = 32
+	passwordMinLen = 8
+	passwordMaxLen = 128
 )
 
 type DialogLogin struct {
@@ -46,7 +55,7 @@ func InitDialogLogin(
 	d.Username.SetPlaceHolder(opt.GUIText.EntryUsername.Label)
 
 	d.Password = widget.NewPasswordEntry()
-	d.Password.SetPlaceHolder("Password")
+	d.Password.SetPlaceHolder(opt.GUIText.DialogLogin.EntryPassword.Label)
 
 	// add them to a new vbox
 	d.ContentBase = container.NewVBox(d.Prompt, d.Username, d.Password)
@@ -55,16 +64,18 @@ func InitDialogLogin(
 		username := strings.TrimSpace(d.Username.Text)
 		password := d.Password.Text
 
+		text := opt.GUIText.DialogLogin.Errors
+
 		if username == "" {
-			d.Prompt.SetText("Enter a username.")
+			d.Prompt.SetText(text.UsernameEmpty)
 			return
 		}
-		if len(username) < 3 || len(username) > 32 {
-			d.Prompt.SetText("Username must be 3-32 characters.")
+		if len(username) < usernameMinLen || len(username) > usernameMaxLen {
+			d.Prompt.SetText(fmt.Sprintf(text.UsernameLength, usernameMinLen, usernameMaxLen))
 			return
 		}
-		if len(password) < 8 || len(password) > 128 {
-			d.Prompt.SetText("Password must be 8-128 characters.")
+		if len(password) < passwordMinLen || len(password) > passwordMaxLen {
+			d.Prompt.SetText(fmt.Sprintf(text.PasswordLength, passwordMinLen, passwordMaxLen))
 			return
 		}
 
@@ -79,7 +90,7 @@ func InitDialogLogin(
 		submit(prot.UserRequestLogin)
 	})
 
-	d.ButtonCreate = widget.NewButton("Create account", func() {
+	d.ButtonCreate = widget.NewButton(opt.GUIText.DialogLogin.ButtonCreate.Label, func() {
 		submit(prot.UserRequestCreateAccount)
 	})
 

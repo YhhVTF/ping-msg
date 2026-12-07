@@ -1,166 +1,154 @@
 package schat
 
 import (
-    "fyne.io/fyne/v2"
-    "fyne.io/fyne/v2/container"
-    "fyne.io/fyne/v2/widget"
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
 
-    "time"
+	"time"
 
-    "github.com/YhhVTF/ping-msg/chat"
-    "github.com/YhhVTF/ping-msg/log"
-    "github.com/YhhVTF/ping-msg/opt"
-    "github.com/YhhVTF/ping-msg/protocol"
-    "github.com/YhhVTF/ping-msg/user"
+	"github.com/YhhVTF/ping-msg/chat"
+	"github.com/YhhVTF/ping-msg/gui/avatar"
+	"github.com/YhhVTF/ping-msg/log"
+	options "github.com/YhhVTF/ping-msg/opt"
+	prot "github.com/YhhVTF/ping-msg/protocol"
+	"github.com/YhhVTF/ping-msg/user"
 )
 
 func createListMessages(g *ScreenChat, chat *chat.Chat, c *chat.ChatCache, u *user.UserCache, opt *options.Options) *widget.List {
-    list := widget.NewList(
-        func() int {
-            if len(chat.Islands) == 0 {
-                return 0
-            }
-            return len(chat.Islands[chat.RenderedIsland].MessageIDs)
-        },
-        func() fyne.CanvasObject {
-            return createMessageCardTemplate()
-        },
-        func(itemID widget.ListItemID, o fyne.CanvasObject) {
-            msgID := chat.Islands[chat.RenderedIsland].MessageIDs[itemID]
-            msg, exists := chat.Messages[msgID]
-            if !exists {
-                o.(*fyne.Container).Hide()
-                return
-            }
+	list := widget.NewList(
+		func() int {
+			if len(chat.Islands) == 0 {
+				return 0
+			}
+			return len(chat.Islands[chat.RenderedIsland].MessageIDs)
+		},
+		func() fyne.CanvasObject {
+			return createMessageCardTemplate()
+		},
+		func(itemID widget.ListItemID, o fyne.CanvasObject) {
+			msgID := chat.Islands[chat.RenderedIsland].MessageIDs[itemID]
+			msg, exists := chat.Messages[msgID]
+			if !exists {
+				o.(*fyne.Container).Hide()
+				return
+			}
 
-            // Handle replied messages
-            for i, repliedID := range msg.RepliedIDs {
-                repliedVBox := o.(*fyne.Container).Objects[0].(*fyne.Container)
+			o.Show()
 
-                // If the widgets for displaying replied message haven't been created, create them
-                if len(repliedVBox.Objects) < len(msg.RepliedIDs) {
-                    repliedVBox.Add(createRepliedMessage(msg, repliedID, chat, u, opt).Base)
-                // If the have, update them
-                } else {
-                    repliedMsg, exists := chat.Messages[repliedID]
-                    if exists {
-                        wRepliedMsg := repliedVBox.Objects[i].(*fyne.Container)
-                        wRepliedUsername := wRepliedMsg.Objects[1].(*widget.Label)
-                        wRepliedContent := wRepliedMsg.Objects[2].(*widget.RichText)
+			repliedVBox := o.(*fyne.Container).Objects[0].(*fyne.Container)
+			repliedVBox.RemoveAll()
+			for _, repliedID := range msg.RepliedIDs {
+				repliedVBox.Add(createRepliedMessage(repliedID, chat, opt, func() {
+					g.ScrollToMessage(chat, repliedID)
+				}).Tappable)
+			}
 
-                        wRepliedUsername.SetText(*repliedMsg.Username)
-                        wRepliedContent.ParseMarkdown(repliedMsg.Content)
-                    }
-                }
-            }
+			card := o.(*fyne.Container).Objects[1].(*widget.Card)
+			wTopOfMsg := card.Content.(*fyne.Container).Objects[0].(*fyne.Container)
 
-            card := o.(*fyne.Container).Objects[1].(*widget.Card)
-            wTopOfMsg := card.Content.(*fyne.Container).Objects[0].(*fyne.Container)
+			wSender := wTopOfMsg.Objects[0].(*fyne.Container)
 
-            wUsername := wTopOfMsg.Objects[0].(*widget.Label)
-            wUsername.SetText(*msg.Username)
+			wAvatar := wSender.Objects[0].(*avatar.Avatar)
+			wAvatar.SetUser(*msg.Username, u.PfpOf(*msg.Username))
 
-            wContent := card.Content.(*fyne.Container).Objects[1].(*widget.RichText)
-            wContent.ParseMarkdown(msg.Content)
+			wUsername := wSender.Objects[1].(*widget.Label)
+			wUsername.SetText(*msg.Username)
 
-            // If this message should be edited, and it hasn't already been done...
-            if chat.Editing == msg.ID && !wContent.Hidden {
-                // Replace the message content label with an entry to allow editing
-                wContent.Hide()
-                editEntry := widget.NewEntry()
-                editEntry.Text = msg.Content
-                card.Content.(*fyne.Container).Add(editEntry)
+			wContent := card.Content.(*fyne.Container).Objects[1].(*widget.RichText)
+			wContent.ParseMarkdown(msg.Content)
 
-                // Move cursor to the end of the text
-                editEntry.CursorRow = len(msg.Content)
+			// If this message should be edited, and it hasn't already been done...
+			if chat.Editing == msg.ID && !wContent.Hidden {
+				// Replace the message content label with an entry to allow editing
+				wContent.Hide()
+				editEntry := widget.NewEntry()
+				editEntry.Text = msg.Content
+				card.Content.(*fyne.Container).Add(editEntry)
 
-                // Focus on the edit entry
-                g.Window.Canvas().Focus(editEntry)
+				// Move cursor to the end of the text
+				editEntry.CursorRow = len(msg.Content)
 
-                // On submission of entry...
-                editEntry.OnSubmitted = func(text string) {
-                    log.Info.Printf("Edit entry on message %d submitted\n", msgID)
+				// Focus on the edit entry
+				g.Window.Canvas().Focus(editEntry)
 
-                    // Give focus back to the message entry when done
-                    defer g.Window.Canvas().Focus(g.Widgets.EntryMessage)
+				// On submission of entry...
+				editEntry.OnSubmitted = func(text string) {
+					log.Info.Printf("Edit entry on message %d submitted\n", msgID)
 
-                    // Send edit request if there was an actual edit
-                    if text != msg.Content {
-                        g.ChatRequestEdit(msgID, text, c, u)
-                    }
-                    // Replace the edit entry with the message content label again
-                    editEntry.Hide()
-                    wContent.Show()
+					// Give focus back to the message entry when done
+					defer g.Window.Canvas().Focus(g.Widgets.EntryMessage)
 
-                    // Mark no message as being edited
-                    chat.Editing = prot.NO_ID
-                }
-            }
+					// Send edit request if there was an actual edit
+					if text != msg.Content {
+						g.ChatRequestEdit(msgID, text, c, u)
+					}
+					// Replace the edit entry with the message content label again
+					editEntry.Hide()
+					wContent.Show()
 
-            hbox := card.Content.(*fyne.Container).Objects[0].(*fyne.Container).Objects[1].(*fyne.Container)
-            var wTime *widget.Label
+					// Mark no message as being edited
+					chat.Editing = prot.NO_ID
+				}
+			}
 
+			hbox := card.Content.(*fyne.Container).Objects[0].(*fyne.Container).Objects[1].(*fyne.Container)
 
-            if len(hbox.Objects) > 1 {
-                wTime = hbox.Objects[4].(*widget.Label)
-            // If it hasn't already been done...
-            } else {
-                wTime = hbox.Objects[0].(*widget.Label)
+			wTime := hbox.Objects[len(hbox.Objects)-1].(*widget.Label)
+			hbox.RemoveAll()
 
-                // And the message has been highlighted...
-                if chat.Selections.GeneralSelection == msg.ID {
-                    hbox.RemoveAll()
+			if chat.Selections.GeneralSelection == msg.ID {
+				hbox.Add(createButtonReply(g, msgID, chat))
+				hbox.Add(createButtonCopy(g, itemID, chat))
 
-                    // Create and add the action buttons (edit, copy, etc.) beside the time label
-                    hbox.Add(createButtonReply(g, msgID, chat))
-                    hbox.Add(createButtonCopy(g, itemID, chat))
-                    hbox.Add(createButtonEdit(g, itemID, chat))
-                    hbox.Add(createButtonDelete(g, msgID, c, u))
-                    hbox.Add(wTime)
-                }
-            }
-            wTime.SetText(time.Unix(msg.Time, 0).Format("3:04 PM"))
-        },
-    )
+				if *msg.Username == u.ThisUser.Username {
+					hbox.Add(createButtonEdit(g, itemID, chat))
+					hbox.Add(createButtonDelete(g, msgID, c, u))
+				}
+			}
+			hbox.Add(wTime)
+			wTime.SetText(time.Unix(msg.Time, 0).Format("3:04 PM"))
+		},
+	)
 
-    list.OnHighlighted = func(itemID widget.ListItemID) {
-        msgID := chat.Islands[chat.RenderedIsland].MessageIDs[itemID]
-        chat.Selections.GeneralSelection = msgID
-        list.Refresh()
-    }
-    return list
+	list.OnHighlighted = func(itemID widget.ListItemID) {
+		msgID := chat.Islands[chat.RenderedIsland].MessageIDs[itemID]
+		chat.Selections.GeneralSelection = msgID
+		list.Refresh()
+	}
+	return list
 }
 
 func createMessageCardTemplate() *fyne.Container {
-    labelUsername := widget.NewLabel("")
-    labelUsername.Wrapping = fyne.TextWrapWord
-    labelUsername.TextStyle.Bold = true
+	labelUsername := widget.NewLabel("")
+	labelUsername.Wrapping = fyne.TextWrapWord
+	labelUsername.TextStyle.Bold = true
 
-    // Base VBox
-    return container.NewVBox(
-        // VBox for replied messages
-        container.NewVBox(),
+	// Base VBox
+	return container.NewVBox(
+		// VBox for replied messages
+		container.NewVBox(),
 
-        // Main message card
-        widget.NewCard("", "",
-            // VBox for contents of message card
-            container.NewVBox(
-                // Border container for message metadata
-                container.NewBorder(
-                    nil, nil,
-                    // Username label (left of border)
-                    labelUsername,
-                    // HBox for time label along with buttons to perform actions on the message (the latter appears when message is highlighted, right of border)
-                    container.NewHBox(
-                        // Time label
-                        widget.NewLabel(""),
-                    ),
-                    nil,
-                ),
+		// Main message card
+		widget.NewCard("", "",
+			// VBox for contents of message card
+			container.NewVBox(
+				// Border container for message metadata
+				container.NewBorder(
+					nil, nil,
+					// Avatar and username label (left of border)
+					container.NewHBox(avatar.New(32), labelUsername),
+					// HBox for time label along with buttons to perform actions on the message (the latter appears when message is highlighted, right of border)
+					container.NewHBox(
+						// Time label
+						widget.NewLabel(""),
+					),
+					nil,
+				),
 
-                // Message content
-                widget.NewRichTextWithText(""),
-            ),
-        ),
-    )
+				// Message content
+				widget.NewRichTextWithText(""),
+			),
+		),
+	)
 }

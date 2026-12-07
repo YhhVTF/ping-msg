@@ -25,5 +25,7 @@ func createButtonReply(g *ScreenChat, msgID int, chat *chat.Chat) *widget.Button
         }
 
         log.Info.Printf("The next message sent will reply to messages %d\n", chat.Selections.ReplyingTo)
+
+        g.RefreshReplyBar(chat)
     })
 }

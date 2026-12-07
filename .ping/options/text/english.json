@@ -16,6 +16,13 @@
     "dialog_join_chat_altprompt": "Not a valid chat ID, try again",
     "dialog_login": {
         "buttons": [{ "label": "Login" }],
+        "button_create": { "label": "Create account" },
+        "entry_password": { "label": "Password" },
+        "errors": {
+            "password_length": "Password must be %d-%d characters.",
+            "username_empty": "Enter a username.",
+            "username_length": "Username must be %d-%d characters."
+        },
         "prompt": "Enter a username to login as",
         "title": "Login"
     },
@@ -26,6 +33,7 @@
         "placeholder_deleted": "Message deleted",
         "placeholder_noload": "Could not load message"
     },
+    "reply_bar": { "replying_to": "Replying to %s" },
     "label_chats": "Chats",
     "label_dms": "Direct Messages",
     "optioncard_language": { "subtitle": "Language" },
@@ -35,8 +43,23 @@
         "check_enabled": "Enable Sound Effects",
         "label_volume": "Volume"
     },
+    "optioncard_profile": {
+        "button_change": { "label": "Change picture" },
+        "button_remove": { "label": "Remove picture" },
+        "card_subtitle": "Shown next to your messages",
+        "card_title": "Profile Picture",
+        "errors": {
+            "dimensions": "That picture's dimensions are too large.",
+            "offline": "Couldn't reach the server. Try again once you're connected.",
+            "rejected": "The server didn't accept that picture.",
+            "save": "Couldn't prepare that picture.",
+            "too_large": "That picture is too large (max %d MB).",
+            "unsupported": "That file isn't a supported picture. Use a PNG, JPEG, GIF or WebP."
+        }
+    },
     "tabs": {
         "general": "General",
+        "profile": "Profile",
         "audio": "Audio"
     },
     "window": { "title": "Ping" },

@@ -1,15 +1,15 @@
 package sside
 
 import (
-    "fyne.io/fyne/v2"
-    "fyne.io/fyne/v2/container"
-    "fyne.io/fyne/v2/widget"
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
 
-    "fmt"
+	"fmt"
 
-    "github.com/YhhVTF/ping-msg/chat"
-    "github.com/YhhVTF/ping-msg/gui/screen"
-    "github.com/YhhVTF/ping-msg/user"
+	"github.com/YhhVTF/ping-msg/chat"
+	"github.com/YhhVTF/ping-msg/gui/screen"
+	"github.com/YhhVTF/ping-msg/user"
 )
 
 // Chat card - A card with information about a chat. It will open said chat in the chat screen upon being clicked
@@ -19,16 +19,34 @@ func createChatCardTemplate() *widget.Card {
     return widget.NewCard("", "", c)
 }
 
+func joinedChatIDs(c *chat.ChatCache, u *user.UserCache) []int {
+    ids := make([]int, 0, len(u.ThisUser.MemberOf))
+    for _, id := range u.ThisUser.MemberOf {
+        if _, exists := c.Chats[id]; exists {
+            ids = append(ids, id)
+        }
+    }
+    return ids
+}
+
 func (g *ScreenSidebar) InitChatsList(c *chat.ChatCache, u *user.UserCache) {
     g.Widgets.ChatsList = widget.NewList(
         func() int {
-            return len(u.ThisUser.MemberOf)
+            return len(joinedChatIDs(c, u))
         },
         func() fyne.CanvasObject {
             return createChatCardTemplate()
         },
         func(i widget.ListItemID, o fyne.CanvasObject) {
-            updateChatCard(o.(*widget.Card), c.Chats[u.ThisUser.MemberOf[i]], c, g.ScreenManager)
+            ids := joinedChatIDs(c, u)
+            if i >= len(ids) {
+                return
+            }
+            chatCache, exists := c.Chats[ids[i]]
+            if !exists {
+                return
+            }
+            updateChatCard(o.(*widget.Card), chatCache, c, g.ScreenManager)
         },
     )
     g.Base.Items[1].Content.(*fyne.Container).Add(g.Widgets.ChatsList)

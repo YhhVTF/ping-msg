@@ -20,31 +20,17 @@ func (g *ScreenChat) RespAdd(
 		return
 	}
 
-    g.Widgets.MessagesList.Refresh()
-    g.Widgets.MessagesList.ScrollToBottom()
+	if c.ThisChat != nil && c.ThisChat.Metadata.ID == resp.ChatID {
+		g.Widgets.MessagesList.Refresh()
+		g.Widgets.MessagesList.ScrollToBottom()
+	}
 
 	for _, msgRaw := range resp.Messages {
 		if msgRaw.Username != u.ThisUser.Username {
 			audio.PlaySound("msgin.wav")
 			break
 		} else if msgRaw.Username == u.ThisUser.Username {
-            audio.PlaySound("msgout.wav")
-        }
-	}
-
-	for _, msgRaw := range resp.Messages {
-		log.Info.Printf("Updating message %d cache (%s)\n", resp.MessageID, resp.Type)
-
-		// Create new message widget if the chat involved is currently on screen
-		if resp.ChatID == c.ThisChat.Metadata.ID {
-			msgWidget := createMessage(
-				g, chat.Messages[msgRaw.ID], chat.MessagesBind[msgRaw.ID], chat, u, opt,
-			)
-			g.Widgets.Messages[msgRaw.ID] = msgWidget
-			g.Containers.Chat.VBox.Add(msgWidget.Base)
-
-			g.Containers.Chat.VBox.Refresh()
-			g.Containers.Chat.VScroll.ScrollToBottom()
+			audio.PlaySound("msgout.wav")
 		}
 	}
 }
@@ -69,23 +55,52 @@ func (g *ScreenChat) RespDel(resp *prot.ChatResponse, c *chat.ChatCache, opt *op
 	chat := c.Chats[resp.ChatID]
 	delete(chat.MessagesBind, resp.MessageID)
 	delete(chat.Messages, resp.MessageID)
+
+	if c.ThisChat != nil && c.ThisChat.Metadata.ID == resp.ChatID {
+		g.Widgets.MessagesList.Refresh()
+	}
 }
 
 func (g *ScreenChat) RespEdit(resp *prot.ChatResponse, c *chat.ChatCache, u *user.UserCache) {
 	log.Info.Printf("Updating message %d cache (%s)\n", resp.MessageID, resp.Type)
 	// Edit message in cache
 	chat := c.Chats[resp.ChatID]
-    chat.Messages[resp.MessageID].Content = resp.Messages[0].Content
+	msg, exists := chat.Messages[resp.MessageID]
+	if !exists {
+		return
+	}
+	msg.Content = resp.Messages[0].Content
 	chat.MessagesBind[resp.MessageID].Set(resp.Messages[0].Content)
 
-    // Refresh messages list
-    g.Widgets.MessagesList.Refresh()
+	if c.ThisChat != nil && c.ThisChat.Metadata.ID == resp.ChatID {
+		g.Widgets.MessagesList.Refresh()
+	}
+}
 
-	//// Update replied message widget for message if there is one
-	//if repliedMsgWidget, exists := g.Widgets.RepliedMessages[resp.MessageID]; exists && resp.ChatID == c.ThisChat.Metadata.ID {
+func (g *ScreenChat) RespGet(resp *prot.ChatResponse, c *chat.ChatCache, u *user.UserCache) {
+	ch, exists := c.Chats[resp.ChatID]
+	if !exists {
+		return
+	}
 
-	//	repliedMsgWidget.UsernameLbl.SetText(fmt.Sprintf("%s:", u.Users[resp.Messages[0].Username].Username))
-	//	repliedMsgWidget.Text.ParseMarkdown(chat.Messages[resp.MessageID].Content)
-	//	repliedMsgWidget.Text.Refresh()
-	//}
+	//skip messages alr loaded
+	msgs := make([]prot.MessageRaw, 0, len(resp.Messages))
+	for _, m := range resp.Messages {
+		if !ch.IsLoaded(m.ID) {
+			msgs = append(msgs, m)
+		}
+	}
+	if len(msgs) == 0 {
+		return
+	}
+
+	if err := ch.CacheMessages(msgs, u); err != nil {
+		log.Error.Printf("Failed to cache messages: %s\n", err)
+		return
+	}
+
+	if c.ThisChat != nil && c.ThisChat.Metadata.ID == resp.ChatID {
+		g.Widgets.MessagesList.Refresh()
+		g.Widgets.MessagesList.ScrollToBottom()
+	}
 }

@@ -26,6 +26,7 @@ func buttonSendOnPressed(g *ScreenChat, c *chat.ChatCache, u *user.UserCache) {
 	g.Widgets.EntryMessage.SetText("")
     // Reset ScreenChat.Selections.ReplyingTo
     c.ThisChat.Selections.ReplyingTo = make([]int, 0)
+    g.RefreshReplyBar(c.ThisChat)
 }
 
 func createButtonSend(g *ScreenChat, u *user.UserCache, opt *options.Options) *widget.Button {

@@ -14,11 +14,14 @@ import (
 	"github.com/YhhVTF/ping-msg/chat"
 	"github.com/YhhVTF/ping-msg/log"
 	options "github.com/YhhVTF/ping-msg/opt"
-	"github.com/YhhVTF/ping-msg/user"
 )
+
+var headingMarkers = regexp.MustCompile(`(?m)^#{1,6}\s*`)
 
 // A widget representing a reply to a message. Is a component of Message widgets that reply to other messages
 type RepliedMessage struct {
+	Tappable *tappable
+
 	Base        *fyne.Container
 	Icon        *widget.Icon
 	MessageID   int
@@ -27,7 +30,7 @@ type RepliedMessage struct {
 }
 
 func createRepliedMessage(
-    _ *chat.Message, repliedID int, chat *chat.Chat, u *user.UserCache, opt *options.Options,
+	repliedID int, chat *chat.Chat, opt *options.Options, onTapped func(),
 ) *RepliedMessage {
 	log.Info.Printf("Creating replied message widget for message %d\n", repliedID)
 
@@ -40,15 +43,15 @@ func createRepliedMessage(
 		return "**" + strings.TrimSpace(cleanedContent) + "**"
 	}
 
-    var usernameStr, contentStr string
-    repliedMsg, exists := chat.Messages[repliedID]
-    if !exists {
-        usernameStr = ""
-        contentStr = opt.GUIText.Greeting.PlaceholderUnloaded
-    } else {
-        usernameStr = fmt.Sprintf("%s:", *repliedMsg.Username)
-        contentStr = formatContent(repliedMsg.Content)
-    }
+	var usernameStr, contentStr string
+	repliedMsg, exists := chat.Messages[repliedID]
+	if !exists {
+		usernameStr = ""
+		contentStr = opt.GUIText.Greeting.PlaceholderUnloaded
+	} else {
+		usernameStr = fmt.Sprintf("%s:", *repliedMsg.Username)
+		contentStr = formatContent(repliedMsg.Content)
+	}
 
 	repliedMsgWidget.Icon = widget.NewIcon(theme.Current().Icon(theme.IconNameMailReply))
 
@@ -71,10 +74,9 @@ func createRepliedMessage(
 	//	}))
 	//}
 
-	repliedMsgWidget.Base = container.NewHBox(repliedMsgWidget.Icon)
-	repliedMsgWidget.Base.Add(repliedMsgWidget.UsernameLbl)
-	repliedMsgWidget.Base.Add(repliedMsgWidget.Text)
+	repliedMsgWidget.Base = container.NewHBox(repliedMsgWidget.Icon, repliedMsgWidget.UsernameLbl, repliedMsgWidget.Text)
 
+	repliedMsgWidget.Tappable = newTappable(repliedMsgWidget.Base, onTapped)
 
 	return repliedMsgWidget
 }

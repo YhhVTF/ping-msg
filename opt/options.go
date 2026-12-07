@@ -25,6 +25,42 @@ type DialogTextOptions struct {
 	Title   string              `json:"title"`
 }
 
+type DialogLoginTextOptions struct {
+	// Kept for compatibility
+	Buttons []ButtonTextOptions `json:"buttons"`
+	// Label of the button that creates a new account
+	ButtonCreate ButtonTextOptions `json:"button_create"`
+	// Placeholder of the password entry
+	EntryPassword EntryTextOptions `json:"entry_password"`
+	// Shown in place of Prompt when the entered details are invalid
+	Errors LoginErrorTextOptions `json:"errors"`
+	Prompt string                `json:"prompt"`
+	Title  string                `json:"title"`
+}
+
+type LoginErrorTextOptions struct {
+	PasswordLength string `json:"password_length"`
+	UsernameEmpty  string `json:"username_empty"`
+	UsernameLength string `json:"username_length"`
+}
+
+type ProfileTextOptions struct {
+	ButtonChange ButtonTextOptions       `json:"button_change"`
+	ButtonRemove ButtonTextOptions       `json:"button_remove"`
+	CardSubtitle string                  `json:"card_subtitle"`
+	CardTitle    string                  `json:"card_title"`
+	Errors       ProfileErrorTextOptions `json:"errors"`
+}
+
+type ProfileErrorTextOptions struct {
+	Dimensions  string `json:"dimensions"`
+	Offline     string `json:"offline"`
+	Rejected    string `json:"rejected"`
+	Save        string `json:"save"`
+	TooLarge    string `json:"too_large"`
+	Unsupported string `json:"unsupported"`
+}
+
 type DialogOptions struct {
 	Size []float32 `json:"size"`
 }
@@ -36,25 +72,31 @@ type EntryTextOptions struct {
 type EntryOptions struct{}
 
 type GUITextOptions struct {
-	Tabs                    TabTextOptions      `json:"tabs"`
-	OptionCardAudio         AudioTextOptions    `json:"optioncard_audio"`
-	ButtonAttach            ButtonTextOptions   `json:"button_attach"`
-	ButtonCreateChat        ButtonTextOptions   `json:"button_create_chat"`
-	ButtonJoinChat          ButtonTextOptions   `json:"button_join_chat"`
-	ButtonSend              ButtonTextOptions   `json:"button_send"`
-	DialogConnIssues        DialogTextOptions   `json:"dialog_connection_issues"`
-	DialogJoinChat          DialogTextOptions   `json:"dialog_join_chat"`
-	DialogJoinChatAltPrompt string              `json:"dialog_join_chat_altprompt"`
-	DialogLogin             DialogTextOptions   `json:"dialog_login"`
-	DialogLoginAltPrompt    string              `json:"dialog_login_altprompt"`
-	EntryMessage            EntryTextOptions    `json:"entry_message"`
-	EntryUsername           EntryTextOptions    `json:"entry_username"`
-	Greeting                GreetingTextOptions `json:"greeting"`
-	LabelChats              string              `json:"label_chats"`
-	LabelDMs                string              `json:"label_dms"`
-	OptionCardLanguage      CardTextOptions     `json:"optioncard_language"`
-	Window                  WindowTextOptions   `json:"window"`
-	WindowOptions           WindowTextOptions   `json:"window_options"`
+	Tabs                    TabTextOptions         `json:"tabs"`
+	OptionCardAudio         AudioTextOptions       `json:"optioncard_audio"`
+	ButtonAttach            ButtonTextOptions      `json:"button_attach"`
+	ButtonCreateChat        ButtonTextOptions      `json:"button_create_chat"`
+	ButtonJoinChat          ButtonTextOptions      `json:"button_join_chat"`
+	ButtonSend              ButtonTextOptions      `json:"button_send"`
+	DialogConnIssues        DialogTextOptions      `json:"dialog_connection_issues"`
+	DialogJoinChat          DialogTextOptions      `json:"dialog_join_chat"`
+	DialogJoinChatAltPrompt string                 `json:"dialog_join_chat_altprompt"`
+	DialogLogin             DialogLoginTextOptions `json:"dialog_login"`
+	DialogLoginAltPrompt    string                 `json:"dialog_login_altprompt"`
+	EntryMessage            EntryTextOptions       `json:"entry_message"`
+	EntryUsername           EntryTextOptions       `json:"entry_username"`
+	Greeting                GreetingTextOptions    `json:"greeting"`
+	ReplyBar                ReplyBarTextOptions    `json:"reply_bar"`
+	LabelChats              string                 `json:"label_chats"`
+	LabelDMs                string                 `json:"label_dms"`
+	OptionCardLanguage      CardTextOptions        `json:"optioncard_language"`
+	OptionCardProfile       ProfileTextOptions     `json:"optioncard_profile"`
+	Window                  WindowTextOptions      `json:"window"`
+	WindowOptions           WindowTextOptions      `json:"window_options"`
+}
+
+type ReplyBarTextOptions struct {
+	ReplyingTo string `json:"replying_to"`
 }
 
 type GreetingTextOptions struct {
@@ -64,6 +106,7 @@ type GreetingTextOptions struct {
 
 type TabTextOptions struct {
 	General string `json:"general"`
+	Profile string `json:"profile"`
 	Audio   string `json:"audio"`
 }
 
